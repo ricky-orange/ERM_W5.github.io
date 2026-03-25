@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="antialiased">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPCC_AR6_WGI_SPM | 氣候覺醒</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+TC:wght@300;400;500;700;900&family=Oswald:wght@300;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans TC', 'sans-serif'],
+                        display: ['Oswald', 'sans-serif'],
+                        anton: ['Anton', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: '#050505',
+                        light: '#E5E5E5',
+                        accent: '#FF331F',
+                        warning: '#FF8A00'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/@studio-freight/lenis@1.0.39/dist/lenis.min.js"></script>
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+    <!-- 引入 Rainyday.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/rainyday.js/0.1.2/rainyday.min.js"></script>
+
+    <style>
+
+        body {
+            background-color: #020202;
+            color: theme('colors.light');
+            overflow-x: hidden;
+            overscroll-behavior: none;
+        }
+
+        /* -------------------------------------
+            極簡鼠標：灰色小圓圈
+        -------------------------------------- */
+        :root {
+            cursor: none; /* 隱藏原生鼠標 */
+        }
+        
+        /* -------------------------------------
+            極簡鼠標：空心灰色圓圈
+        -------------------------------------- */
+        /* 強制隱藏所有元素（包含連結與按鈕）的原生鼠標 */
+        *, *::before, *::after, a, button, [role="button"], input, label {
+            cursor: none !important;
+        }
+
+        #custom-cursor {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 16px;       /* 稍微加大一點點，空心圓視覺感較小 */
+            height: 16px;
+            background-color: transparent; /* 內部透明 */
+            border: 1.5px solid #888888;  /* 灰色邊框 */
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate3d(-50%, -50%, 0);
+            will-change: transform;
+            /* 讓鼠標在黑色背景更明顯一點 */
+            box-shadow: 0 0 5px rgba(0,0,0,0.5); 
+            transition: opacity 0.3s ease;
+        }
+
+        /* -------------------------------------
+            噪點特效優化：改用靜態 PNG 平鋪
+           -------------------------------------- */
+        .noise::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; 
+            width: 100vw; height: 100vh;
+            pointer-events: none;
+            z-index: 50;
+            /* 透明度建議設在 0.03 - 0.05 之間，PNG 質感較重 */
+            opacity: 0.04; 
+            /* 使用 Base64 噪點貼圖，大幅減輕 GPU 運算負擔 */
+            background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkAgMAAAAnQcm8AAAAAXNSR0IB2cksfwAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB98IDQg6K9SjS70AAAAMUExURQAAAICAgMDAwP///78SvtEAAAAJcEhZcwAACxMAAAsTBAJqcGAAAAAnSURBVDjLY2AYBaNgFAwfMGDAwMDAwMCADwwYGBgYGBgY8IABBQUAt0IBA066778AAAAASUVORK5CYII=");
+            background-repeat: repeat;
+            /* 強制啟動硬體加速 */
+            will-change: transform;
+        }
+
+        /* -------------------------------------
+           背景層設計
+        -------------------------------------- */
+        #bg-container {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: 0;
+            background-color: #000000; /* 改為純黑，解決地球後方的深色方形邊界 */
+        }
+        
+        .bg-layer {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-size: cover;
+            background-position: center;
+            transform: scale(1.05);
+        }
+
+        /* -------------------------------------
+           RainyDay Canvas 特效優化
+        -------------------------------------- */
+        #bg-container canvas {
+            position: absolute !important;
+            top: 0 !important; 
+            left: 0 !important;
+            width: 100vw !important; 
+            height: 100vh !important;
+            z-index: 85 !important; 
+            /* 使用 screen 濾掉黑色底圖，保留亮光 */
+            mix-blend-mode: screen !important; 
+            opacity: 1 !important;
+            pointer-events: none !important;
+            /* 提高亮度和對比度，強制把透明的水滴逼出來，變得晶瑩剔透 */
+            filter: brightness(1.8) contrast(1.5) !important; 
+        }
+
+        /* 調整遮罩透明度，讓背景更暗一點 */
+        #bg-overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7); 
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Smooth Scroll Container */
+        #smooth-wrapper {
+            width: 100%;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Typography Utilities */
+        .text-outline {
+            color: transparent;
+            -webkit-text-stroke: 1px rgba(255,255,255,0.2);
+        }
+        .clip-text {
+            clip-path: polygon(0 0, 100% 0, 100% 100%, 0% 100%);
+        }
+
+        /* Magnetic Button */
+        .magnetic-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 1rem 2.5rem;
+            border-radius: 999px;
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.3);
+            overflow: hidden;
+            transition: border-color 0.3s ease;
+        }
+        .magnetic-btn::before {
+            content: '';
+            position: absolute;
+            top: 100%; left: 0; width: 100%; height: 100%;
+            background: theme('colors.accent');
+            border-radius: 50%;
+            transition: top 0.4s cubic-bezier(0.36, 0, 0.24, 1), border-radius 0.4s cubic-bezier(0.36, 0, 0.24, 1);
+            z-index: -1;
+        }
+        .magnetic-btn:hover::before {
+            top: 0;
+            border-radius: 0;
+        }
+
+        /* Glassmorphism Cards */
+        .glass-card {
+            background: rgba(15, 15, 15, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            -webkit-transform: translate3d(0, 0, 0);
+            transform: translate3d(0, 0, 0);
+            isolation: isolate;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .glass-card:hover {
+            border-color: rgba(255, 51, 31, 0.4);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.8);
+        }
+
+        .zoom-container {
+            min-height: 200px;
+        }
+        .zoom-container img {
+            transition: transform 0.2s ease-out;
+            will-change: transform;
+        }
+
+        /* 提供給 Rainyday 抓取的隱藏圖片 */
+        #rain-bg {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            object-fit: cover;
+            z-index: -999;
+            opacity: 0.01;
+            pointer-events: none;
+            display: block;
+        }
+    </style>
+</head>
+
+<body class="noise">
+    <div id="custom-cursor"></div>
+    <!-- 背景圖調度 -->
+    <div id="bg-container">
+        <!-- 提供給 Rainyday.js 運算的參考圖 -->
+        <img id="rain-bg" crossorigin="anonymous" src="">
+
+        <!-- 1. 工業區 -->
+        <div id="bg-1-factory" class="bg-layer" style="z-index: 10; opacity: 1; background-image: url('https://images.unsplash.com/photo-1519292675981-997f3efa2da1?fm=jpg&q=60&w=3000&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1yZWxhdGVkfDI2fHx8ZW58MHx8fHx8');"></div>
+        
+        <!-- 2. 都會區 -->
+        <div id="bg-2-city" class="bg-layer" style="z-index: 20; opacity: 0; background-image: url('https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?q=80&w=1600&auto=format&fit=crop');"></div>
+        
+        <!-- 3. 海浪 -->
+        <div id="bg-3-ocean" class="bg-layer" style="z-index: 30; opacity: 0; background-image: url('https://images.unsplash.com/photo-1518837695005-2083093ee35b?q=80&w=1600&auto=format&fit=crop');"></div>
+        
+        <!-- 4. 森林 -->
+        <div id="bg-4-forest" class="bg-layer" style="z-index: 40; opacity: 0; background-image: url('https://images.unsplash.com/photo-1511497584788-876760111969?q=80&w=1600&auto=format&fit=crop');"></div>
+        
+        <!-- 5. 鄉村 -->
+        <div id="bg-5-country" class="bg-layer" style="z-index: 50; opacity: 0; background-image: url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?q=80&w=1600&auto=format&fit=crop');"></div>
+        
+        <!-- 6. 風力發電 -->
+        <div id="bg-6-wind" class="bg-layer" style="z-index: 60; opacity: 0; background-image: url('https://images.unsplash.com/photo-1466611653911-95081537e5b7?q=80&w=1600&auto=format&fit=crop');"></div>
+        
+        <!-- 專屬黑色布幕：用來遮擋前面的風力發電機，讓地球邊緣完美融入純黑 -->
+        <div id="bg-black-curtain" class="bg-layer" style="z-index: 65; opacity: 0; background-color: #000000;"></div>
+
+        <!-- 7. 地球 (加入邊緣羽化遮罩，完美融入純黑背景，消除方形色差) -->
+        <div id="bg-7-earth" class="bg-layer" style="z-index: 70; opacity: 0; -webkit-mask-image: radial-gradient(circle at center, black 40%, transparent 90%); mask-image: radial-gradient(circle at center, black 40%, transparent 90%); background-image: url('https://images.unsplash.com/photo-1614730321146-b6fa6a46bcb4?q=80&w=1600&auto=format&fit=crop');"></div>
+        
+        <!-- 全局遮罩 -->
+        <div id="bg-overlay"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 w-full p-6 flex flex-col md:flex-row justify-between items-start md:items-center z-40 gap-4" style="text-shadow: 0 2px 10px rgba(0,0,0,0.8);">
+        <div class="font-display font-bold text-xl tracking-widest text-light uppercase">
+            環境資源與管理 <span class="text-accent">/</span> IPCC_AR6_WGI_SPM 導讀
+        </div>
+        <div id="nav-info" class="flex gap-6 text-sm font-medium tracking-wider text-light/90 transition-opacity duration-300">
+            <span>學生：黃俊肇</span>
+            <span class="opacity-50 hidden md:inline">|</span>
+            <span>教師：黃奕臻 博士</span>
+        </div>
+    </nav>
+
+    <!-- Smooth Scroll Wrapper -->
+    <div id="smooth-wrapper">
+        
+        <!-- HERO SECTION -->
+        <section id="hero" class="relative w-full h-screen flex flex-col justify-center items-center overflow-hidden">
+            <div class="relative z-20 text-center px-4 w-full max-w-7xl mt-12">
+                <p class="font-display tracking-[0.3em] text-accent text-sm md:text-lg mb-6 uppercase gsap-fade-up">
+                    Sixth Assessment Report (AR6)
+                </p>
+                <h1 class="font-anton text-6xl md:text-[8vw] leading-[1] tracking-tight uppercase mb-8">
+                    <div class="clip-text"><span class="inline-block gsap-reveal drop-shadow-[0_0_20px_rgba(255,255,255,0.3)] text-white">THE PHYSICAL</span></div>
+                    <div class="clip-text"><span class="inline-block text-outline gsap-reveal">SCIENCE BASIS</span></div>
+                </h1>
+                <p class="font-sans font-light text-lg md:text-2xl text-gray-400 max-w-2xl mx-auto mb-12 gsap-fade-up leading-relaxed">
+                    本報告彙整了最新科學證據，為全球氣候現況與未來趨勢<br>提供了最權威的科學依據。<br>
+                    人類活動已導致大氣、海洋和陸地的暖化，<br>這是<strong class="text-white border-b border-accent pb-1">無庸置疑的 (Unequivocal)</strong>。
+                </p>
+                
+                <div class="gsap-fade-up mt-8">
+                    <button id="start-btn" class="magnetic-btn group hover-target text-white hover:bg-white/10">
+                        <span class="font-display tracking-widest uppercase transition-colors group-hover:text-dark">開始導讀</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Scroll 提示標語 -->
+            <div class="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 gsap-fade-up drop-shadow-lg z-20">
+                <span class="font-display text-xs tracking-[0.2em] uppercase text-white/80">Scroll to descend</span>
+                <div class="w-[1px] h-12 bg-gradient-to-b from-white/80 to-transparent"></div>
+            </div>
+        </section>
+
+        <!-- SECTION 1 -->
+        <section id="sec-1" class="py-32 px-6 md:px-12 max-w-7xl mx-auto relative z-10">
+            <div class="mb-20">
+                <h2 class="font-display text-4xl md:text-6xl font-bold mb-4 uppercase">
+                    <span class="text-accent text-2xl md:text-4xl block mb-4 tracking-[0.2em]">Section 1</span> 
+                    <span class="text-white drop-shadow-[0_0_15px_rgba(0,0,0,1)] tracking-wider">報告分析：內容、結構與重點</span>
+                </h2>
+                <div class="w-24 h-1 bg-accent/50 mt-6"></div>
+            </div>
+
+            <!-- 1-1. -->
+            <div class="mb-32">
+                <h3 class="text-3xl font-bold mb-8 font-sans flex items-center gap-4 text-white drop-shadow-lg">
+                    <span class="text-accent font-display text-4xl">1-1.</span> 報告性質與科學演進
+                </h3>
+                <p class="text-gray-400 leading-relaxed font-light mb-8 text-lg">
+                    本報告是由全球 <strong class="text-white">234 位作者</strong> 共同撰寫的科學共識文件，旨在為政府官員及政策制定者提供高層次、科學驗證的氣候資訊。<br>自 AR5 到 AR6，科學演進取得了重大突破：
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 font-sans">
+                    <div class="glass-card p-6 border-l-4 border-l-accent hover-target hover:bg-white/5">
+                        <strong class="text-white block text-xl mb-2">觀測與數據精度提升</strong>
+                        <p class="text-gray-400 text-sm">利用更完善的觀測估計值與古氣候檔案，提供更全面的氣候系統視角。</p>
+                    </div>
+                    <div class="glass-card p-6 border-l-4 border-l-accent hover-target hover:bg-white/5">
+                        <strong class="text-white block text-xl mb-2">模型模擬升級</strong>
+                        <p class="text-gray-400 text-sm">採用 CMIP6 氣候模型，具備更高解析度與更精確的生物、物理過程呈現。</p>
+                    </div>
+                    <div class="glass-card p-6 border-l-4 border-l-accent hover-target hover:bg-white/5">
+                        <strong class="text-white block text-xl mb-2">氣候敏感度縮減</strong>
+                        <p class="text-gray-400 text-sm">AR6 將平衡氣候敏感度 (ECS) 的最佳估計值定為 3°C，範圍較 AR5 更窄且確定。</p>
+                    </div>
+                    <div class="glass-card p-6 border-l-4 border-l-accent hover-target hover:bg-white/5">
+                        <strong class="text-white block text-xl mb-2">歸因科學加強</strong>
+                        <p class="text-gray-400 text-sm">對於極端天氣事件（如熱浪、強降水）與人為影響的科學聯繫證據顯著增強。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1-2. -->
+            <div class="mb-32">
+                <h3 class="text-3xl font-bold mb-8 font-sans flex items-center gap-4 text-white drop-shadow-lg">
+                    <span class="text-accent font-display text-4xl">1-2.</span> 完整架構與閱讀順序
+                </h3>
+                
+                <!-- Vertical Tree Diagram -->
+                <div class="glass-card p-8 md:p-12 w-full mb-12">
+                    <h4 class="text-xl text-white font-bold mb-10 border-b border-white/10 pb-4 tracking-widest text-center">IPCC Sixth Assessment Report (AR6 Cycle) 架構</h4>
+                    <div class="space-y-12 ml-4 md:ml-8 pb-4 relative z-10">
+                        <div class="relative pl-8 md:pl-12 hover-target group">
+                            <div class="absolute left-[9px] top-6 -bottom-[48px] w-[2px] bg-white/10 group-hover:bg-white/20 transition-colors z-0"></div>
+                            <div class="absolute left-0 top-1 w-5 h-5 bg-dark border-4 border-white/40 rounded-full group-hover:border-accent transition-colors z-10"></div>
+                            <h4 class="font-bold text-white text-xl tracking-wider mb-2">IPCC Sixth Assessment Report <span class="text-sm text-gray-400 font-normal ml-2">AR6 Cycle</span></h4>
+                        </div>
+                        <div class="relative pl-8 md:pl-12 hover-target group">
+                            <div class="absolute left-[9px] top-6 -bottom-[48px] w-[2px] bg-white/10 group-hover:bg-white/20 transition-colors z-0"></div>
+                            <div class="absolute left-0 top-1 w-5 h-5 bg-dark border-4 border-white/30 rounded-full group-hover:border-white transition-colors z-10"></div>
+                            <h4 class="font-bold text-white text-xl mb-4">Special Reports <span class="text-sm text-gray-400 font-normal ml-2">特別報告, 2018-2019</span></h4>
+                            <div class="flex flex-wrap gap-3">
+                                <div class="bg-white/5 border border-white/10 rounded-lg px-4 py-2 transition-colors hover:bg-white/10">
+                                    <span class="text-sm text-white font-bold block">SR1.5 <span class="text-xs text-gray-400 font-normal">(Global Warming of 1.5°C)</span></span>
+                                    <span class="text-xs text-accent block mt-1">全報告約 630 頁</span>
+                                </div>
+                                <div class="bg-white/5 border border-white/10 rounded-lg px-4 py-2 transition-colors hover:bg-white/10">
+                                    <span class="text-sm text-white font-bold block">SRCCL <span class="text-xs text-gray-400 font-normal">(Climate Change and Land)</span></span>
+                                    <span class="text-xs text-accent block mt-1">全報告約 864 頁</span>
+                                </div>
+                                <div class="bg-white/5 border border-white/10 rounded-lg px-4 py-2 transition-colors hover:bg-white/10">
+                                    <span class="text-sm text-white font-bold block">SROCC <span class="text-xs text-gray-400 font-normal">(Ocean and Cryosphere)</span></span>
+                                    <span class="text-xs text-accent block mt-1">全報告約 765 頁</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="relative pl-8 md:pl-12 hover-target group">
+                            <div class="absolute left-[9px] top-6 -bottom-[48px] w-[2px] bg-white/10 group-hover:bg-white/20 transition-colors z-0"></div>
+                            <div class="absolute left-0 top-1 w-5 h-5 bg-dark border-4 border-white/30 rounded-full group-hover:border-white transition-colors z-10"></div>
+                            <h4 class="font-bold text-white text-xl mb-4">Methodology Report <span class="text-sm text-gray-400 font-normal ml-2">方法學報告, 2019</span></h4>
+                            <div class="bg-white/5 border border-white/10 rounded-lg p-4 inline-block transition-colors hover:bg-white/10 w-full max-w-2xl">
+                                <span class="text-sm text-white font-bold block mb-1">2019 Refinement to the 2006 IPCC Guidelines</span>
+                                <span class="text-xs text-gray-400 block">2006年國家溫室氣體清單指南2019年修訂版</span>
+                                <span class="text-xs text-accent block mt-2">全套 5 卷，約3千頁</span>
+                            </div>
+                        </div>
+                        <div class="relative pl-8 md:pl-12 hover-target group">
+                            <div class="absolute left-[9px] top-8 -bottom-[48px] w-[2px] bg-white/10 group-hover:bg-white/20 transition-colors z-0"></div>
+                            <iconify-icon icon="solar:star-fall-bold" class="absolute -left-[8px] -top-1 text-4xl text-accent bg-dark rounded-full shadow-[0_0_15px_rgba(255,51,31,0.5)] z-10"></iconify-icon>
+                            <h4 class="font-bold text-accent text-2xl mb-4">Working Group I: The Physical Science Basis <span class="text-base text-gray-400 font-normal ml-2">物理科學基礎, 2021</span></h4>
+                            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div class="bg-white/5 border border-white/10 rounded-xl p-4 transition-colors hover:bg-accent/20 hover:border-accent/50">
+                                    <span class="text-lg font-bold text-white block mb-1">SPM</span>
+                                    <span class="text-xs text-gray-300 block">決策者摘要</span>
+                                    <span class="text-xs text-accent mt-1 block">約 32 頁</span>
+                                </div>
+                                <div class="bg-white/5 border border-white/10 rounded-xl p-4 transition-colors hover:bg-accent/20 hover:border-accent/50">
+                                    <span class="text-lg font-bold text-white block mb-1">TS</span>
+                                    <span class="text-xs text-gray-300 block">技術摘要</span>
+                                    <span class="text-xs text-accent mt-1 block">約 150 頁</span>
+                                </div>
+                                <div class="bg-white/5 border border-white/10 rounded-xl p-4 transition-colors hover:bg-accent/20 hover:border-accent/50">
+                                    <span class="text-lg font-bold text-white block mb-1">Full Report</span>
+                                    <span class="text-xs text-gray-300 block">完整章節</span>
+                                    <span class="text-xs text-accent mt-1 block">約 2,391 頁 (12章)</span>
+                                </div>
+                                <div class="bg-white/5 border border-white/10 rounded-xl p-4 transition-colors hover:bg-accent/20 hover:border-accent/50 flex flex-col justify-center">
+                                    <span class="text-lg font-bold text-white block mb-1">Interactive Atlas</span>
+                                    <span class="text-xs text-gray-300 block">線上互動地圖</span>
+                                    <span class="text-xs text-accent mt-1 block">數位工具，無實體頁數</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="relative pl-8 md:pl-12 hover-target group">
+                            <div class="absolute left-[9px] top-6 -bottom-[48px] w-[2px] bg-white/10 group-hover:bg-white/20 transition-colors z-0"></div>
+                            <div class="absolute left-0 top-1 w-5 h-5 bg-dark border-4 border-white/30 rounded-full group-hover:border-white transition-colors z-10"></div>
+                            <h4 class="font-bold text-white text-xl mb-4">Working Group II: Impacts, Adaptation and Vulnerability <br class="md:hidden"><span class="text-sm text-gray-400 font-normal md:ml-2">影響、調適與脆弱性, 2022</span></h4>
+                            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                <div class="bg-white/5 border border-white/10 rounded-lg px-4 py-3 transition-colors hover:bg-white/10">
+                                    <span class="text-sm text-white font-bold block">SPM</span> 
+                                    <span class="text-xs text-gray-400 block mt-1">決策者摘要</span>
+                                    <span class="text-xs text-gray-400 block mt-1">約 37 頁</span>
+                                </div>
+                                <div class="bg-white/5 border border-white/10 rounded-lg px-4 py-3 transition-colors hover:bg-white/10">
+                                    <span class="text-sm text-white font-bold block">TS</span> 
+                                    <span class="text-xs text-gray-400 block mt-1">技術摘要</span>
+                                    <span class="text-xs text-gray-400 block mt-1">約 84 頁</span>
+                                </div>
+                                <div class="bg-white/5 border border-white/10 rounded-lg px-4 py-3 transition-colors hover:bg-white/10 col-span-2 md:col-span-1">
+                                    <span class="text-sm text-white font-bold block">Full Report</span> 
+                                    <span class="text-xs text-gray-400 block mt-1">完整章節</span>
+                                    <span class="text-xs text-gray-400 block mt-1">約 3,068 頁 (18章, 7份跨章節)</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="relative pl-8 md:pl-12 hover-target group">
+                            <div class="absolute left-[9px] top-6 -bottom-[48px] w-[2px] bg-white/10 group-hover:bg-white/20 transition-colors z-0"></div>
+                            <div class="absolute left-0 top-1 w-5 h-5 bg-dark border-4 border-white/30 rounded-full group-hover:border-white transition-colors z-10"></div>
+                            <h4 class="font-bold text-white text-xl mb-4">Working Group III: Mitigation of Climate Change <br class="md:hidden"><span class="text-sm text-gray-400 font-normal md:ml-2">減緩氣候變遷, 2022</span></h4>
+                            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                <div class="bg-white/5 border border-white/10 rounded-lg px-4 py-3 transition-colors hover:bg-white/10">
+                                    <span class="text-sm text-white font-bold block">SPM</span> 
+                                    <span class="text-xs text-gray-400 block mt-1">決策者摘要</span>
+                                    <span class="text-xs text-gray-400 block mt-1">約 63 頁</span>
+                                </div>
+                                <div class="bg-white/5 border border-white/10 rounded-lg px-4 py-3 transition-colors hover:bg-white/10">
+                                    <span class="text-sm text-white font-bold block">TS</span> 
+                                    <span class="text-xs text-gray-400 block mt-1">技術摘要</span>
+                                    <span class="text-xs text-gray-400 block mt-1">約 146 頁</span>
+                                </div>
+                                <div class="bg-white/5 border border-white/10 rounded-lg px-4 py-3 transition-colors hover:bg-white/10 col-span-2 md:col-span-1">
+                                    <span class="text-sm text-white font-bold block">Full Report</span> 
+                                    <span class="text-xs text-gray-400 block mt-1">完整章節</span>
+                                    <span class="text-xs text-gray-400 block mt-1">約 2,913 頁 (17章)</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="relative pl-8 md:pl-12 hover-target group">
+                            <div class="absolute left-0 top-1 w-5 h-5 bg-dark border-4 border-gray-600 rounded-full group-hover:border-gray-400 transition-colors z-10"></div>
+                            <h4 class="font-bold text-gray-400 text-xl mb-4">Synthesis Report (SYR) <span class="text-sm text-gray-500 font-normal ml-2">綜合報告, 2023</span></h4>
+                            <div class="flex flex-wrap gap-3 relative z-10">
+                                <div class="bg-white/5 border border-white/10 rounded-lg px-4 py-3 transition-colors hover:bg-white/10">
+                                    <span class="text-sm text-gray-300 font-bold block">SPM</span> 
+                                    <span class="text-xs text-gray-500 block mt-1">決策者摘要</span>
+                                    <span class="text-xs text-gray-500 block mt-1">約 34 頁</span>
+                                </div>
+                                <div class="bg-white/5 border border-white/10 rounded-lg px-4 py-3 transition-colors hover:bg-white/10">
+                                    <span class="text-sm text-gray-300 font-bold block">Longer Report</span> 
+                                    <span class="text-xs text-gray-500 block mt-1">較長篇幅報告</span>
+                                    <span class="text-xs text-gray-500 block mt-1">約 85 頁 (3個主要章節)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-12">
+                    <p class="text-gray-100 leading-relaxed font-light mb-6 text-lg drop-shadow-md">氣候評估報告具有嚴謹的層級結構，建議閱讀順序如下：</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="glass-card p-6 border-t-2 border-t-white/15 hover:border-t-accent/60 transition-colors hover:bg-white/5">
+                            <div class="text-accent font-anton text-3xl mb-2 opacity-80">1</div>
+                            <strong class="text-white block text-lg mb-2">綜合報告<br><span class="text-xs text-gray-400 font-normal">Synthesis Report</span></strong>
+                            <p class="text-gray-400 text-sm">最宏觀的結論。</p>
+                        </div>
+                        <div class="glass-card p-6 border-t-2 border-t-accent/30 bg-accent/10 hover:border-t-accent/60 transition-colors relative overflow-hidden hover:bg-white/5">
+                            <div class="absolute -right-2 -top-2 text-6xl text-accent/10 font-anton pointer-events-none">SPM</div>
+                            <div class="text-accent font-anton text-3xl mb-2">2</div>
+                            <strong class="text-white block text-lg mb-2 drop-shadow-[0_0_5px_rgba(255,255,255,0.3)]">決策者摘要<br><span class="text-xs text-accent font-normal tracking-wide">Summary for Policymakers</span></strong>
+                            <p class="text-gray-200 text-sm leading-relaxed">即本文件（全報告第 3-32 頁），聚焦核心結論。</p>
+                        </div>
+                        <div class="glass-card p-6 border-t-2 border-t-white/15 hover:border-t-accent/60 transition-colors hover:bg-white/5">
+                            <div class="text-accent font-anton text-3xl mb-2 opacity-80">3</div>
+                            <strong class="text-white block text-lg mb-2">技術摘要<br><span class="text-xs text-gray-400 font-normal">Technical Summary, TS</span></strong>
+                            <p class="text-gray-400 text-sm">提供具體數據與模型細節。</p>
+                        </div>
+                        <div class="glass-card p-6 border-t-2 border-t-white/15 hover:border-t-accent/60 transition-colors hover:bg-white/5">
+                            <div class="text-accent font-anton text-3xl mb-2 opacity-80">4</div>
+                            <strong class="text-white block text-lg mb-2">完整章節<br><span class="text-xs text-gray-400 font-normal">Full Chapters</span></strong>
+                            <p class="text-gray-400 text-sm">包含所有原始研究證據（數千頁）。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-card p-8 md:p-10 border-l-4 border-l-accent relative overflow-hidden mb-32 hover-target">
+                    <iconify-icon icon="solar:route-bold-duotone" class="absolute -right-10 -top-10 text-[15rem] text-white/5 pointer-events-none"></iconify-icon>
+                    <div class="relative z-10">
+                        <div class="flex flex-col md:flex-row md:items-end gap-4 mb-8">
+                            <h4 class="text-2xl font-bold text-white drop-shadow-md">課堂導讀順序：</h4>
+                            <div class="font-display text-2xl text-accent tracking-widest flex items-center gap-3">
+                                WGI <iconify-icon icon="solar:arrow-right-line-duotone"></iconify-icon> 
+                                WGIII <iconify-icon icon="solar:arrow-right-line-duotone"></iconify-icon> 
+                                WGII
+                            </div>
+                        </div>
+                        <p class="text-gray-200 mb-8 text-lg font-light">此順序展現了<strong class="text-white border-b border-accent/50 pb-1 mx-1">「問題定義 → 積極應對 → 最終防線」</strong>的邏輯：</p>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="bg-black/40 p-6 rounded-xl border border-white/10 group transition-colors hover:border-accent/50 hover:bg-white/5">
+                                <div class="flex items-center gap-3 mb-3">
+                                    <div class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-accent font-anton transition-colors group-hover:bg-accent group-hover:text-dark">1</div>
+                                    <strong class="text-white text-lg">問題是否存在？</strong>
+                                </div>
+                                <div class="text-accent text-sm font-bold tracking-widest mb-2">WGI (物理科學基礎)</div>
+                                <p class="text-gray-300 text-sm">了解氣候變遷的科學事實與現狀。</p>
+                            </div>
+                            <div class="bg-black/40 p-6 rounded-xl border border-white/10 group transition-colors hover:border-accent/50 hover:bg-white/5">
+                                <div class="flex items-center gap-3 mb-3">
+                                    <div class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-accent font-anton transition-colors group-hover:bg-accent group-hover:text-dark">2</div>
+                                    <strong class="text-white text-lg">如何解決問題？</strong>
+                                </div>
+                                <div class="text-accent text-sm font-bold tracking-widest mb-2">WGIII (減緩氣候變遷)</div>
+                                <p class="text-gray-300 text-sm">探討減碳策略與淨零排放路徑。</p>
+                            </div>
+                            <div class="bg-black/40 p-6 rounded-xl border border-white/10 group transition-colors hover:border-accent/50 hover:bg-white/5">
+                                <div class="flex items-center gap-3 mb-3">
+                                    <div class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-accent font-anton transition-colors group-hover:bg-accent group-hover:text-dark">3</div>
+                                    <strong class="text-white text-lg">如果沒解決會怎樣？</strong>
+                                </div>
+                                <div class="text-accent text-sm font-bold tracking-widest mb-2">WGII (影響、調適與脆弱性)</div>
+                                <p class="text-gray-300 text-sm">評估氣候衝擊與風險適應策略。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1-3. WGI SPM 內部四大模組結構 -->
+            <div class="mb-8">
+                <h3 class="text-3xl font-bold mb-8 font-sans flex items-center gap-4 text-white drop-shadow-lg">
+                    <span class="text-accent font-display text-4xl">1-3.</span> WGI SPM 內部四大模組結構
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="glass-card p-6 text-center hover-target hover:bg-white/5">
+                        <div class="text-5xl font-anton text-white/10 mb-2">A</div>
+                        <h4 class="text-xl font-bold mb-2 text-gray-400">氣候現況</h4>
+                        <p class="text-gray-400 text-sm">探討當前氣候變遷歸因。</p>
+                    </div>
+                    <!-- 💡 B 模組卡片：將大箭頭綁定在它的正下方 -->
+                    <div class="relative h-full hover-target">
+                        <div class="glass-card p-6 text-center border border-accent/50 relative overflow-hidden group h-full z-10 hover:bg-white/5">
+                            <div class="text-5xl font-anton text-accent mb-2 drop-shadow-[0_0_8px_rgba(255,51,31,0.5)]">B</div>
+                            <h4 class="text-xl font-bold mb-2 text-white">未來情境</h4>
+                            <p class="text-gray-200 text-sm mb-4">基於五種排放情境預測。</p>
+                            <div class="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-accent to-transparent opacity-50"></div>
+                        </div>
+                        <!-- 大箭頭懸浮於 B 卡片正下方 -->
+                        <div class="absolute -bottom-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+                            <iconify-icon icon="solar:alt-arrow-down-bold-duotone" class="text-[4rem] text-accent animate-bounce drop-shadow-[0_0_15px_rgba(255,51,31,0.6)]"></iconify-icon>
+                        </div>
+                    </div>
+
+                    <div class="glass-card p-6 text-center hover-target hover:bg-white/5">
+                        <div class="text-5xl font-anton text-white/10 mb-2">C</div>
+                        <h4 class="text-xl font-bold mb-2 text-gray-400">風險與調適</h4>
+                        <p class="text-gray-400 text-sm">提供區域影響資訊。</p>
+                    </div>
+                    <div class="glass-card p-6 text-center hover-target hover:bg-white/5">
+                        <div class="text-5xl font-anton text-white/10 mb-2">D</div>
+                        <h4 class="text-xl font-bold mb-2 text-gray-400">限制未來</h4>
+                        <p class="text-gray-400 text-sm">探討碳預算物理必然性。</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-32">
+   
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="glass-card p-8 hover-target group transition-colors hover:bg-white/5">
+                        <div class="flex items-start gap-4 mb-4">
+                            <div>
+                                <strong class="text-white text-xl block mb-1">五種示範情境 (SSP)</strong>
+                                <div class="text-accent text-xs font-bold tracking-widest mb-2">SCENARIOS</div>
+                            </div>
+                        </div>
+                        <p class="text-gray-300 leading-relaxed text-sm">
+                            報告評估了從極低排放（<span class="text-white">SSP1-1.9</span>）到極高排放（<span class="text-white">SSP5-8.5</span>）的五種社會經濟路徑情境，作為預測未來的基準。
+                        </p>
+                    </div>
+                    <div class="glass-card p-8 group transition-colors hover:bg-white/5 hover-target">
+                        <div class="flex items-start gap-4 mb-4">
+                            <iconify-icon icon="solar:cpu-bold-duotone" class="text-4xl text-accent flex-shrink-0 group-hover:scale-110 transition-transform"></iconify-icon>
+                            <div>
+                                <strong class="text-white text-xl block mb-1">CMIP6 氣候模型</strong>
+                                <div class="text-accent text-xs font-bold tracking-widest mb-2">MODELS</div>
+                            </div>
+                        </div>
+                        <p class="text-gray-300 leading-relaxed text-sm">
+                            相較於舊版，這些新一代模型有更好的物理、化學與生物過程描述，並具有<strong class="text-white">更高解析度</strong>，大幅提升預測精準度。
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 💡 全新：五種共享社會經濟路徑 (SSPs) 解析區塊 -->
+                <div class="mt-12">
+                    <h4 class="text-2xl font-bold mb-6 text-white drop-shadow-md border-l-4 border-accent pl-4">共享社會經濟路徑 (SSPs) 核心情境</h4>
+                    <div class="space-y-4">
+                    
+                        <!-- SSP1-1.9 -->
+                        <div class="glass-card p-6 border-l-4 border-l-teal-400 hover-target group transition-colors hover:bg-white/5">
+                            <div class="grid grid-cols-1 md:grid-cols-12 items-center gap-4">
+                                <div class="md:col-span-3">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="px-2 py-1 bg-teal-400/20 text-teal-300 text-xs font-bold rounded">極低排放</span>
+                                        <span class="text-white font-anton text-xl tracking-wider">SSP1-1.9</span>
+                                    </div>
+                                    <p class="text-teal-100/70 text-sm font-bold tracking-wider">永續發展路徑</p>
+                                </div>
+                                <div class="md:col-span-6">
+                                    <span class="text-xs text-gray-500 block mb-1">社會特徵</span>
+                                    <p class="text-sm text-gray-300 leading-relaxed">全球轉向永續發展，顯著降低不平等，積極注重環境保護與資源使用效率。<br>(綠色道路，重視教育、低消耗。)</p>
+                                </div>
+                                <div class="md:col-span-3">
+                                    <span class="text-xs text-gray-500 block mb-1">輻射強迫目標</span>
+                                    <p class="text-sm text-white font-bold">1.9 W/m² <span class="text-xs text-gray-400 font-normal">(世紀末)</span></p>
+                                    <p class="text-xs text-teal-400 mt-1">巴黎協定 1.5°C 的情境</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SSP1-2.6 -->
+                        <div class="glass-card p-6 border-l-4 border-l-blue-400 hover-target group transition-colors hover:bg-white/5">
+                            <div class="grid grid-cols-1 md:grid-cols-12 items-center gap-4">
+                                <div class="md:col-span-3">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="px-2 py-1 bg-blue-400/20 text-blue-300 text-xs font-bold rounded">低排放</span>
+                                        <span class="text-white font-anton text-xl tracking-wider">SSP1-2.6</span>
+                                    </div>
+                                    <p class="text-blue-100/70 text-sm font-bold tracking-wider">永續發展路徑</p>
+                                </div>
+                                <div class="md:col-span-6">
+                                    <span class="text-xs text-gray-500 block mb-1">社會特徵</span>
+                                    <p class="text-sm text-gray-300 leading-relaxed">與 SSP1-1.9 類似，但減緩氣候變遷的行動速度與幅度稍微落後。<br>(綠色道路，重視教育、低消耗。)</p>
+                                </div>
+                                <div class="md:col-span-3">
+                                    <span class="text-xs text-gray-500 block mb-1">輻射強迫目標</span>
+                                    <p class="text-sm text-white font-bold">2.6 W/m² <span class="text-xs text-gray-400 font-normal">(世紀末)</span></p>
+                                    <p class="text-xs text-blue-400 mt-1">強減碳情境；守在 2°C 以下</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SSP2-4.5 -->
+                        <div class="glass-card p-6 border-l-4 border-l-yellow-400 hover-target group transition-colors hover:bg-white/5">
+                            <div class="grid grid-cols-1 md:grid-cols-12 items-center gap-4">
+                                <div class="md:col-span-3">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="px-2 py-1 bg-yellow-400/20 text-yellow-300 text-xs font-bold rounded">中等排放</span>
+                                        <span class="text-white font-anton text-xl tracking-wider">SSP2-4.5</span>
+                                    </div>
+                                    <p class="text-yellow-100/70 text-sm font-bold tracking-wider">中間路徑</p>
+                                </div>
+                                <div class="md:col-span-6">
+                                    <span class="text-xs text-gray-500 block mb-1">社會特徵</span>
+                                    <p class="text-sm text-gray-300 leading-relaxed">延續歷史趨勢，全球社會經濟發展不均，環保進展緩慢且缺乏一致性。<br>(延續目前發展趨勢。)</p>
+                                </div>
+                                <div class="md:col-span-3">
+                                    <span class="text-xs text-gray-500 block mb-1">輻射強迫目標</span>
+                                    <p class="text-sm text-white font-bold">4.5 W/m² <span class="text-xs text-gray-400 font-normal">(世紀末)</span></p>
+                                    <p class="text-xs text-yellow-400 mt-1">baseline；升溫約 2.7°C</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SSP3-7.0 -->
+                        <div class="glass-card p-6 border-l-4 border-l-orange-500 hover-target group transition-colors hover:bg-white/5">
+                            <div class="grid grid-cols-1 md:grid-cols-12 items-center gap-4">
+                                <div class="md:col-span-3">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="px-2 py-1 bg-orange-500/20 text-orange-400 text-xs font-bold rounded">高排放</span>
+                                        <span class="text-white font-anton text-xl tracking-wider">SSP3-7.0</span>
+                                    </div>
+                                    <p class="text-orange-100/70 text-sm font-bold tracking-wider">區域競爭路徑</p>
+                                </div>
+                                <div class="md:col-span-6">
+                                    <span class="text-xs text-gray-500 block mb-1">社會特徵</span>
+                                    <p class="text-sm text-gray-300 leading-relaxed">國家間競爭加劇，重視國內安全而非國際合作，高度依賴化石燃料，<br>人口成長快速。<br>(民族主義興起、能源自給、高衝突、技術停滯。)</p>
+                                </div>
+                                <div class="md:col-span-3">
+                                    <span class="text-xs text-gray-500 block mb-1">輻射強迫目標</span>
+                                    <p class="text-sm text-white font-bold">7.0 W/m² <span class="text-xs text-gray-400 font-normal">(世紀末)</span></p>
+                                    <p class="text-xs text-orange-400 mt-1">高排放情境；升溫約 3.6°C</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SSP5-8.5 -->
+                        <div class="glass-card p-6 border-l-4 border-l-red-600 hover-target group transition-colors hover:bg-white/5">
+                            <div class="grid grid-cols-1 md:grid-cols-12 items-center gap-4">
+                                <div class="md:col-span-3">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="px-2 py-1 bg-red-600/20 text-red-400 text-xs font-bold rounded">極高排放</span>
+                                        <span class="text-white font-anton text-xl tracking-wider">SSP5-8.5</span>
+                                    </div>
+                                    <p class="text-red-100/70 text-sm font-bold tracking-wider">化石燃料驅動路徑</p>
+                                </div>
+                                <div class="md:col-span-6">
+                                    <span class="text-xs text-gray-500 block mb-1">社會特徵</span>
+                                    <p class="text-sm text-gray-300 leading-relaxed">追求極速經濟成長與技術進步，但完全依賴化石燃料，<br>無任何實質減碳政策。<br>(傳統的高能耗、高技術、高經濟成長道路。)</p>
+                                </div>
+                                <div class="md:col-span-3">
+                                    <span class="text-xs text-gray-500 block mb-1">輻射強迫目標</span>
+                                    <p class="text-sm text-white font-bold">8.5 W/m² <span class="text-xs text-gray-400 font-normal">(世紀末)</span></p>
+                                    <p class="text-xs text-red-500 mt-1">極端排放情境；升溫約 4.4°C</p>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        
+            <!-- 1-4. 核心重點 -->
+            <div class="mb-10">
+                <h3 class="text-3xl font-bold mb-8 font-sans flex items-center gap-4 text-white drop-shadow-lg">
+                    <span class="text-accent font-display text-4xl">1-4.</span> 核心重點
+                </h3>
+                <ul class="space-y-6">
+                    <li class="glass-card p-6 flex items-start gap-4 border-l-2 hover:border-accent transition-colors hover-target hover:bg-white/5">
+                        <iconify-icon icon="solar:danger-triangle-bold-duotone" class="text-3xl text-accent flex-shrink-0"></iconify-icon>
+                        <div>
+                            <strong class="text-white text-lg">人為影響證據確鑿</strong>
+                            <p class="text-gray-400 mt-1">人類活動已導致大氣、海洋和陸地的暖化，這是無庸置疑的 (Unequivocal)。</p>
+                        </div>
+                    </li>
+                    <li class="glass-card p-6 flex items-start gap-4 border-l-2 hover:border-accent transition-colors hover-target hover:bg-white/5">
+                        <iconify-icon icon="solar:graph-up-bold-duotone" class="text-3xl text-accent flex-shrink-0"></iconify-icon>
+                        <div>
+                            <strong class="text-white text-lg">暖化速率前所未見</strong>
+                            <p class="text-gray-400 mt-1">過去 50 年是過去 2000 年來全球表面溫度上升最快的時期。</p>
+                        </div>
+                    </li>
+                    <li class="glass-card p-6 flex items-start gap-4 border-l-2 hover:border-accent transition-colors hover-target hover:bg-white/5">
+                        <iconify-icon icon="solar:waterdrops-bold-duotone" class="text-3xl text-accent flex-shrink-0"></iconify-icon>
+                        <div>
+                            <strong class="text-white text-lg">極端事件頻率增加</strong>
+                            <p class="text-gray-400 mt-1">熱浪、強降水、乾旱及熱帶氣旋的觀察變化，及其與人為影響的歸因自 AR5 以來已顯著加強。</p>
+                        </div>
+                    </li>
+                    <li class="glass-card p-6 flex items-start gap-4 border-l-2 hover:border-accent transition-colors hover-target hover:bg-white/5">
+                        <iconify-icon icon="solar:history-bold-duotone" class="text-3xl text-accent flex-shrink-0"></iconify-icon>
+                        <div>
+                            <strong class="text-white text-lg">不可逆的變化</strong>
+                            <p class="text-gray-400 mt-1">海洋溫度升高、深海酸化及海平面上升，在數百年至數千年的時間尺度上是不可逆的。</p>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- 圖表展示區 -->
+        <section id="chart-gallery" class="py-32 px-6 md:px-12 max-w-6xl mx-auto relative z-10 border-t border-white/10">
+            <div class="mb-20 text-center">
+                <h2 class="font-display text-4xl md:text-6xl font-bold uppercase text-outline">Data & Insights</h2>
+                <p class="text-accent mt-2 tracking-widest text-lg">圖表展示 (共11張) · <span class="text-gray-400 text-sm lowercase">Hover to inspect</span></p>
+            </div>
+
+            <div class="flex flex-col gap-24 items-center w-full">
+                <!-- 圖表 01-11 -->
+                <div class="w-full flex flex-col items-center chart-item">
+                    <div class="font-display text-accent tracking-widest text-xl mb-4 drop-shadow-md">CHART 01 / 11</div>
+                    <div class="font-display text-white/70 tracking-widest text-xl mb-4 drop-shadow-md text-center">未來的排放將導致額外的升溫，而總升溫幅度主要取決於過去與未來二氧化碳（CO₂）的累計排放量。</div>   
+                    <div class="w-fit max-w-full inline-block rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                        <img src="P13_(a)_1.jpg" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800&auto=format&fit=crop';" alt="Chart 1" class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                    </div>
+                </div>
+                <div class="w-full flex flex-col items-center chart-item">
+                    <div class="font-display text-accent tracking-widest text-xl mb-4 drop-shadow-md">CHART 02 / 11</div>
+                    <div class="w-fit max-w-full inline-block rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                        <img src="P13_(b)_1.jpg" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800&auto=format&fit=crop';" alt="Chart 2" class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                    </div>
+                </div>
+                <div class="w-full flex flex-col items-center chart-item">
+                    <div class="font-display text-accent tracking-widest text-xl mb-4 drop-shadow-md text-center">CHART 03 / 11</div>
+                    <div class="font-display text-white/70 tracking-widest text-xl mb-4 drop-shadow-md text-center">隨著全球升溫幅度每增加一點，區域平均氣溫、降水（降雨與降雪）以及土壤濕度的變化都會隨之擴大。</div>                    
+                    <div class="w-fit max-w-full inline-block rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                        <img src="P16_(ab)_1.jpg" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800&auto=format&fit=crop';" alt="Chart 3" class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                    </div>
+                </div>
+                <div class="w-full flex flex-col items-center chart-item">
+                    <div class="font-display text-accent tracking-widest text-xl mb-4 drop-shadow-md">CHART 04 / 11</div>
+                    <div class="w-fit max-w-full inline-block rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                        <img src="P16_(c)_1.jpg" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800&auto=format&fit=crop';" alt="Chart 4" class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                    </div>
+                </div>
+                <div class="w-full flex flex-col items-center chart-item">
+                    <div class="font-display text-accent tracking-widest text-xl mb-4 drop-shadow-md">CHART 05 / 11</div>
+                    <div class="w-fit max-w-full inline-block rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                        <img src="P16_(d)_1.jpg" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800&auto=format&fit=crop';" alt="Chart 5" class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                    </div>
+                </div>
+                <div class="w-full flex flex-col items-center chart-item">
+                    <div class="font-display text-accent tracking-widest text-xl mb-4 drop-shadow-md">CHART 06 / 11</div>
+                    <div class="font-display text-white/70 tracking-widest text-xl mb-4 drop-shadow-md text-center">隨著全球升溫每一分增量，預計極端事件在『頻率』與『強度』上的變化都會隨之擴大。</div>                    
+                    <div class="w-fit max-w-full inline-block rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                        <img src="P18_1.jpg" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800&auto=format&fit=crop';" alt="Chart 6" class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                    </div>
+                </div>
+                <div class="w-full flex flex-col items-center chart-item">
+                    <div class="font-display text-accent tracking-widest text-xl mb-4 drop-shadow-md">
+                        CHART 07 / 11
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 justify-center">
+
+                        <!-- 左 -->
+                        <div class="rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                            <img src="P18_2.jpg"
+                                alt="Chart 7a"
+                                class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                        </div>
+
+                        <!-- 右 -->
+                        <div class="rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                            <img src="P18_3.jpg"
+                                alt="Chart 7b"
+                                class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                        </div>
+
+                    </div>
+                </div>
+                <div class="w-full flex flex-col items-center chart-item">
+                    <div class="font-display text-accent tracking-widest text-xl mb-4 drop-shadow-md">CHART 08 / 11</div>
+                    <div class="font-display text-white/70 tracking-widest text-xl mb-4 drop-shadow-md text-center">在累積 CO₂ 排放量較高的情境下，陸地與海洋碳匯所吸收的 CO₂ 排放比例會變得更小。</div>                    
+                    <div class="w-fit max-w-full inline-block rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                        <img src="P20.jpg" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800&auto=format&fit=crop';" alt="Chart 8" class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                    </div>
+                </div>
+                <div class="w-full flex flex-col items-center chart-item">
+                    <div class="font-display text-accent tracking-widest text-xl mb-4 drop-shadow-md">CHART 09 / 11</div>
+                    <div class="font-display text-white/70 tracking-widest text-xl mb-4 drop-shadow-md text-center">人類活動影響了主要氣候系統組成部分，有些在『數十年』內做出反應，其他則需要『數百年』的時間。</div>                    
+                    <div class="w-fit max-w-full inline-block rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                        <img src="P22_(a)_1.jpg" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800&auto=format&fit=crop';" alt="Chart 9" class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                    </div>
+                </div>
+                <div class="w-full flex flex-col items-center chart-item">
+                    <div class="font-display text-accent tracking-widest text-xl mb-4 drop-shadow-md">CHART 10 / 11</div>
+                    <div class="w-fit max-w-full inline-block rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                        <img src="P22_(bc)_1.jpg" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800&auto=format&fit=crop';" alt="Chart 10" class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                    </div>
+                </div>
+                <div class="w-full flex flex-col items-center chart-item">
+                    <div class="font-display text-accent tracking-widest text-xl mb-4 drop-shadow-md">CHART 11 / 11</div>
+                    <div class="w-fit max-w-full inline-block rounded-2xl overflow-hidden border border-white/10 p-2 glass-card relative zoom-container cursor-crosshair bg-dark/50 hover-target">
+                        <img src="P22_(de)_1.jpg" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800&auto=format&fit=crop';" alt="Chart 11" class="max-w-full h-auto max-h-[80vh] object-contain block mx-auto">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: 鄉村背景過渡 -->
+        <section id="sec-2" class="py-32 px-6 md:px-12 max-w-7xl mx-auto relative z-10 border-t border-white/10">
+            <div class="mb-20 text-center">
+                <h2 class="font-display text-4xl md:text-6xl font-bold mb-4 uppercase">
+                    <span class="text-accent text-2xl md:text-4xl block mb-4 tracking-[0.2em]">Section 2</span> 
+                    <span class="text-white drop-shadow-[0_0_15px_rgba(0,0,0,1)] tracking-wider">報告的目的：傳達的關鍵訊息</span>
+                </h2>
+                <p class="text-gray-400 text-lg mt-6 drop-shadow-md">此報告的核心目的是向全球決策者發出科學警示</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="glass-card p-10 hover-target relative overflow-hidden group">
+                    <div class="absolute -right-10 -bottom-10 opacity-5 group-hover:opacity-20 transition-opacity">
+                        <iconify-icon icon="solar:alarm-bold-duotone" width="150"></iconify-icon>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4 text-white">暖化是人為</h3>
+                    <p class="text-gray-400 leading-relaxed">
+                        人類活動明確造成全球氣候系統暖化，升溫與溫室氣體排放密切相關，氣候變遷是正在發生的現象，而非未來推測。
+                    </p>
+                </div>
+                <div class="glass-card p-10 hover-target relative overflow-hidden group">
+                    <div class="absolute -right-10 -bottom-10 opacity-5 group-hover:opacity-20 transition-opacity">
+                        <iconify-icon icon="solar:link-circle-bold-duotone" width="150"></iconify-icon>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4 text-white">排放會升溫</h3>
+                    <p class="text-gray-400 leading-relaxed">
+                        全球暖化程度與累積二氧化碳排放量呈近線性關係，排放越多升溫越高，因此人類的排放行為將直接影響未來氣候。
+                    </p>
+                </div>
+                <div class="glass-card p-10 hover-target relative overflow-hidden group">
+                    <div class="absolute -right-10 -bottom-10 opacity-5 group-hover:opacity-20 transition-opacity">
+                        <iconify-icon icon="solar:leaf-bold-duotone" width="150"></iconify-icon>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4 text-accent">減排是必要</h3>
+                    <p class="text-gray-400 leading-relaxed">
+                        未來幾十年內未能大幅減少溫室氣體排放，全球暖化將超過1.5°C與2°C；若要停止升溫，需達成二氧化碳淨零排放。
+                    </p>
+                </div>
+            </div>
+        </section>
+        <br/><br/>
+        <!-- SECTION 3: 風力發電背景 -->
+        <section id="sec-3" class="py-32 px-6 border-t border-white/5 relative z-10">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex flex-col md:flex-row justify-between items-end mb-16">
+                    <div>
+                        <h2 class="font-display text-4xl md:text-6xl font-bold mb-4 uppercase">
+                            <span class="text-accent text-2xl md:text-4xl block mb-4 tracking-[0.2em]">Section 3</span> 
+                            <span class="text-white drop-shadow-[0_0_15px_rgba(0,0,0,1)] tracking-wider">如何應用於臺灣背景</span>
+                        </h2>
+                        <p class="text-xl text-gray-300 mt-4 drop-shadow-md">區域尺度轉換與決斷</p>
+                    </div>
+                    <p class="text-sm text-gray-400 max-w-sm text-left md:text-right mt-6 md:mt-0 font-light border-l md:border-l-0 md:border-r border-accent pl-4 md:pl-0 md:pr-4 drop-shadow-md">
+                        雖然本報告屬全球性質，但透過其對東亞地區（EAS）及島嶼地區的分析，可轉化為臺灣的應用策略。
+                    </p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="glass-card p-8 group hover:bg-white/5 transition-colors hover-target">
+                        <div class="flex justify-between items-start mb-6">
+                            <iconify-icon icon="solar:waterdrops-line-duotone" class="text-4xl text-blue-400"></iconify-icon>
+                            <span class="font-display text-4xl text-white/10 group-hover:text-blue-400/20 transition-colors">01</span>
+                        </div>
+                        <h3 class="text-2xl font-bold mb-3 text-white">水資源與災害防治</h3>
+                        <p class="text-gray-400 text-sm mb-4">報告指出東亞地區強降水的頻率與強度預計會增加。</p>
+                        <div class="bg-blue-400/10 border border-blue-400/20 rounded-lg p-4">
+                            <strong class="text-blue-300 block mb-1 text-sm">臺灣應用策略：</strong>
+                            <p class="text-sm text-blue-100/80">應強化都市排水系統韌性，防範因短延時強降水引發的積淹水與坡地災害。</p>
+                        </div>
+                    </div>
+
+                    <div class="glass-card p-8 group hover:bg-white/5 transition-colors hover-target">
+                        <div class="flex justify-between items-start mb-6">
+                            <iconify-icon icon="solar:bolt-line-duotone" class="text-4xl text-warning"></iconify-icon>
+                            <span class="font-display text-4xl text-white/10 group-hover:text-warning/20 transition-colors">02</span>
+                        </div>
+                        <h3 class="text-2xl font-bold mb-3 text-white">能源與工業轉型</h3>
+                        <p class="text-gray-400 text-sm mb-4">二氧化碳與變暖的線性關係意味著每一噸排放都有影響。</p>
+                        <div class="bg-warning/10 border border-warning/20 rounded-lg p-4">
+                            <strong class="text-warning block mb-1 text-sm">臺灣應用策略：</strong>
+                            <p class="text-sm text-yellow-100/80">加速能源結構去碳化，並建立嚴謹的碳預算管理制度以符合淨零路徑。</p>
+                        </div>
+                    </div>
+
+                    <div class="glass-card p-8 group hover:bg-white/5 transition-colors hover-target">
+                        <div class="flex justify-between items-start mb-6">
+                            <iconify-icon icon="solar:routing-2-line-duotone" class="text-4xl text-teal-400"></iconify-icon>
+                            <span class="font-display text-4xl text-white/10 group-hover:text-teal-400/20 transition-colors">03</span>
+                        </div>
+                        <h3 class="text-2xl font-bold mb-3 text-white">海岸適應與海平面上升</h3>
+                        <p class="text-gray-400 text-sm mb-4">預計 21 世紀全球海岸線約三分之二將面臨相對海平面上升。</p>
+                        <div class="bg-teal-400/10 border border-teal-400/20 rounded-lg p-4">
+                            <strong class="text-teal-300 block mb-1 text-sm">臺灣應用策略：</strong>
+                            <p class="text-sm text-teal-100/80">沿海低窪地區與重要港口應提早規劃防潮設施，並針對海平面上升導致的海岸侵蝕進行長期監測。</p>
+                        </div>
+                    </div>
+
+                    <div class="glass-card p-8 group hover:bg-white/5 transition-colors hover-target">
+                        <div class="flex justify-between items-start mb-6">
+                            <iconify-icon icon="solar:buildings-line-duotone" class="text-4xl text-accent"></iconify-icon>
+                            <span class="font-display text-4xl text-white/10 group-hover:text-accent/20 transition-colors">04</span>
+                        </div>
+                        <h3 class="text-2xl font-bold mb-3 text-white">城市熱島效應</h3>
+                        <p class="text-gray-400 text-sm mb-4">都市化加劇了局部的暖化，並會增加熱浪的嚴重程度。</p>
+                        <div class="bg-accent/10 border border-accent/20 rounded-lg p-4">
+                            <strong class="text-accent block mb-1 text-sm">臺灣應用策略：</strong>
+                            <p class="text-sm text-red-100/80">在都市規劃中導入綠色基礎設施與通風路徑，減緩夏季極端高溫帶來的健康風險。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <br/><br/>
+        </section>
+        <br/><br/>
+        <!-- FOOTER: 地球結尾 -->
+        <footer id="footer-trigger" class="relative overflow-hidden px-6">
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex gap-12 opacity-5 text-9xl pointer-events-none">
+                <iconify-icon icon="simple-icons:unitednations"></iconify-icon>
+                <iconify-icon icon="simple-icons:worldhealthorganization"></iconify-icon>
+            </div>
+            
+            <div class="max-w-7xl mx-auto flex flex-col items-center text-center relative z-10 py-32 border-t border-white/10">
+                <h2 class="font-anton text-5xl md:text-8xl mb-8 uppercase text-outline drop-shadow-md">Net-Zero <br> <span class="text-white">Imperative</span></h2>
+                <p class="text-gray-300 mb-12 max-w-xl drop-shadow-md font-medium">守護我們唯一的地球，是一場與時間的賽跑。</p>
+                <button id="back-to-top-btn" class="magnetic-btn hover-target mb-16">
+                    <span class="font-display tracking-widest uppercase text-white">Back to Top</span>
+                </button>
+                <div class="w-full flex flex-col md:flex-row justify-between items-center pt-8 border-t border-white/10 text-xs text-gray-500 font-display tracking-widest uppercase">
+                    <span>© 2026 Climate Awakening</span>
+                    <span class="my-4 md:my-0">環境資源與管理 / IPCC_AR6_WGI_SPM 導讀</span>
+                    <span>Designed by Ricky</span>
+                </div>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        /* 1. LENIS SMOOTH SCROLL */
+        const lenis = new Lenis({
+            duration: 1.2,
+            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+            direction: 'vertical',
+            smooth: true,
+        });
+        function raf(time) {
+            lenis.raf(time);
+            requestAnimationFrame(raf);
+        }
+        requestAnimationFrame(raf);
+
+        document.getElementById('start-btn').addEventListener('click', () => lenis.scrollTo('#sec-1'));
+        document.getElementById('back-to-top-btn').addEventListener('click', () => lenis.scrollTo(0));
+
+        /* 2. 極簡鼠標邏輯 */
+        const cursor = document.getElementById('custom-cursor');
+
+        // 使用 mousemove 同步位置
+        window.addEventListener('mousemove', (e) => {
+            cursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
+        });
+
+        // 離開或進入視窗的顯示處理
+        document.addEventListener('mouseleave', () => cursor.style.opacity = '0');
+        document.addEventListener('mouseenter', () => cursor.style.opacity = '1');
+
+        // 離開視窗時隱藏，進入時顯示
+        document.addEventListener('mouseleave', () => cursor.style.opacity = '0');
+        document.addEventListener('mouseenter', () => cursor.style.opacity = '1');
+
+        /* 3. MAGNETIC BUTTONS */
+        document.querySelectorAll('.magnetic-btn').forEach(btn => {
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const x = (e.clientX - rect.left - rect.width / 2) * 0.3;
+                const y = (e.clientY - rect.top - rect.height / 2) * 0.3;
+                gsap.to(btn, { x: x, y: y, duration: 0.3 });
+            });
+            btn.addEventListener('mouseleave', () => {
+                gsap.to(btn, { x: 0, y: 0, duration: 0.7, ease: 'elastic.out(1, 0.3)' });
+            });
+        });
+
+        /* 4. ZOOM GLASS */
+        document.querySelectorAll('.zoom-container').forEach(container => {
+            const img = container.querySelector('img');
+            container.addEventListener('mousemove', (e) => {
+                const rect = container.getBoundingClientRect();
+                const x = ((e.clientX - rect.left) / rect.width) * 100;
+                const y = ((e.clientY - rect.top) / rect.height) * 100;
+                img.style.transformOrigin = `${x}% ${y}%`;
+                img.style.transform = 'scale(1.5)';
+            });
+            container.addEventListener('mouseleave', () => {
+                img.style.transformOrigin = 'center center';
+                img.style.transform = 'scale(1)';
+            });
+        });
+
+        /* 5. RAINYDAY.JS INTEGRATION (極致暴雨 + 柔和光斑折射) */
+        function initRain() {
+            var tempCanvas = document.createElement('canvas');
+            tempCanvas.width = window.innerWidth || 1024;
+            tempCanvas.height = window.innerHeight || 768;
+            var ctx = tempCanvas.getContext('2d');
+            
+            // 1. 底色全黑，在 screen 模式下會完全隱形，保證背景圖完美顯現
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+            
+            // 2. 模擬城市遠處的霓虹燈/車燈「極度柔和散景(Bokeh)」
+            // 這些光斑在 screen 下只會提供幾乎看不見的光暈，但當水滴形成時，透鏡效應會把它們強烈折射出來！
+            const colors = ['rgba(255,255,255,0.15)', 'rgba(200,220,255,0.1)', 'rgba(255,200,200,0.1)'];
+            for(let i=0; i<100; i++){
+                let x = Math.random() * tempCanvas.width;
+                let y = Math.random() * tempCanvas.height;
+                let r = Math.random() * 300 + 100; // 大且柔和的光暈
+                
+                let grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+                grad.addColorStop(0, colors[Math.floor(Math.random() * colors.length)]);
+                grad.addColorStop(1, 'rgba(0,0,0,0)');
+                
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI*2);
+                ctx.fillStyle = grad;
+                ctx.fill();
+            }
+
+            var img = document.getElementById('rain-bg');
+            
+            img.onload = function() {
+                function start() {
+                    // 迴圈檢查直到 clientWidth 被瀏覽器正確計算出來
+                    if (img.clientWidth === 0 || img.clientHeight === 0) {
+                        requestAnimationFrame(start);
+                        return;
+                    }
+                    try {
+                        var engine = new RainyDay({
+                            image: img,
+                            parentElement: document.getElementById('bg-container'),
+                            blur: 0,
+                            opacity: 1
+                        });
+                        
+                        // 【解決雨滴太少、太慢的問題】
+                        // 1. 讓一開始就佈滿 12000 顆大大小小的水滴！
+                        engine.rain([ [1, 2, 2000], [3, 5, 500] ]); 
+                        
+                        // 2. 動態掉落更頻繁 (20ms)，雨滴更大顆！
+                        engine.rain([ [3, 4, 0.7], [5, 6, 0.9], [7, 9, 1] ], 20); 
+                    } catch (e) {
+                        console.error('RainyDay initialization error:', e);
+                    }
+                }
+                requestAnimationFrame(start);
+            };
+            
+            // 賦予帶有柔和光斑的底圖
+            img.src = tempCanvas.toDataURL('image/png');
+        }
+        
+        window.addEventListener('load', function() {
+            setTimeout(initRain, 200);
+        });
+
+        /* 6. GSAP ANIMATIONS & 7 階段均勻背景切換 */
+        gsap.registerPlugin(ScrollTrigger);
+
+        const tl = gsap.timeline();
+        tl.to('.gsap-reveal', { y: '0%', opacity: 1, duration: 1.2, stagger: 0.1, ease: 'power4.out', delay: 0.2 })
+          .fromTo('.gsap-fade-up', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 1, stagger: 0.2, ease: 'power3.out' }, "-=0.8");
+
+        gsap.utils.toArray('.chart-item').forEach(item => {
+            gsap.from(item, {
+                scrollTrigger: { trigger: item, start: "top 85%" },
+                y: 50, opacity: 0, duration: 1, ease: "power3.out"
+            });
+        });
+
+        const milestones = [
+            { target: '#bg-2-city',    start: '12%', end: '18%' },
+            { target: '#bg-3-ocean',   start: '28%', end: '34%' },
+            { target: '#bg-4-forest',  start: '44%', end: '50%' },
+            { target: '#bg-5-country', start: '60%', end: '66%' },
+            { target: '#bg-6-wind',    start: '76%', end: '82%' }
+        ];
+
+        milestones.forEach(m => {
+            gsap.to(m.target, {
+                opacity: 1,
+                scrollTrigger: {
+                    trigger: document.body,
+                    start: `${m.start} top`,
+                    end: `${m.end} top`,
+                    scrub: true
+                }
+            });
+        });
+
+        // 徹底清除第一張圖的殘影，當第二張圖出現時將其透明度降為 0
+        gsap.to('#bg-1-factory', {
+            opacity: 0,
+            scrollTrigger: {
+                trigger: document.body,
+                start: '12% top',
+                end: '18% top',
+                scrub: true
+            }
+        });
+
+        // 地球出現時，同時喚出純黑布幕把前面的背景徹底蓋住
+        gsap.to(['#bg-black-curtain', '#bg-7-earth'], {
+            opacity: 1,
+            scrollTrigger: {
+                trigger: '#footer-trigger',
+                start: 'top 85%',
+                end: 'bottom bottom',
+                scrub: true
+            }
+        });
+
+        const resizeObserver = new ResizeObserver(() => ScrollTrigger.refresh());
+        resizeObserver.observe(document.body);
+
+    </script>
+</body>
+</html>
